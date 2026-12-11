@@ -1,0 +1,84 @@
+import flet as ft
+import sqlite3, json
+# Mengimpor ke-4 sistem terpisah menjadi 1 sistem utama
+from sistem1_katalog import init_katalog, tambah_novel_otomatis, KATALOG_DB
+from sistem2_memori import kelola_alur_dan_sambung
+from sistem3_identitas import kunci_identitas_tokoh
+from sistem4_keadaan_film import perbarui_keadaan_dan_render
+
+def jalankan_sistem_utama(folder_proyek, teks_baru="", sambung_ai=False):
+    """Fungsi koordinator yang menyatukan Sistem 2, 3, dan 4 secara berurutan."""
+    hasil_alur = kelola_alur_dan_sambung(folder_proyek, teks_baru, sambung_ai)
+    identitas_paten = kunci_identitas_tokoh(folder_proyek)
+    hasil_produksi = perbarui_keadaan_dan_render(folder_proyek, hasil_alur, identitas_paten)
+    return {
+        "status": "Sukses diproses berurutan",
+        "ingatan_cerita": hasil_alur["ingatan_utuh"],
+        "teks_adegan": hasil_alur["teks_aktif"],
+        "visual_dan_suara": hasil_produksi
+    }
+
+def main(page: ft.Page):
+    page.title = "Studio Novel ke Film AI"
+    page.theme_mode = ft.ThemeMode.DARK
+    init_katalog()
+    sesi = {"folder": None}
+
+    daftar_novel = ft.Column()
+    input_cerita = ft.TextField(label="Ketik lanjutan cerita di sini...", multiline=True, min_lines=3)
+    log_layar = ft.Text("Pilih novel di tab Rak untuk memulai.", selectable=True, size=12)
+
+    def muat_rak():
+        daftar_novel.controls.clear()
+        conn = sqlite3.connect(KATALOG_DB)
+        for nid, judul, folder in conn.execute("SELECT * FROM novel ORDER BY rowid DESC").fetchall():
+            daftar_novel.controls.append(
+                ft.ListTile(
+                    title=ft.Text(judul, weight="bold"),
+                    trailing=ft.ElevatedButton("Buka", on_click=lambda e, f=folder: buka_proyek(f))
+                )
+            )
+        conn.close()
+        page.update()
+
+    def buka_proyek(folder):
+        sesi["folder"] = folder
+        tabs.selected_index = 1
+        eksekusi_utama(False)
+
+    def eksekusi_utama(sambung_ai):
+        if not sesi["folder"]: return
+        output = jalankan_sistem_utama(sesi["folder"], input_cerita.value, sambung_ai)
+        input_cerita.value = ""
+        log_layar.value = json.dumps(output, indent=2, ensure_ascii=False)
+        page.update()
+
+    def impor_file(e: ft.FilePickerResultEvent):
+        if e.files:
+            for f in e.files:
+                with open(f.path, "r", encoding="utf-8", errors="ignore") as fp:
+                    tambah_novel_otomatis(f.name, fp.read())
+            muat_rak()
+
+    picker = ft.FilePicker(on_result=impor_file)
+    page.overlay.append(picker)
+
+    tabs = ft.Tabs(selected_index=0, expand=True, tabs=[
+        ft.Tab(text="1. Rak Multi-Novel", content=ft.Column([
+            ft.ElevatedButton("+ Impor Banyak Novel (.txt)", on_click=lambda _: picker.pick_files(allow_multiple=True)),
+            daftar_novel
+        ])),
+        ft.Tab(text="2. Sistem Utama Pembuat Film", content=ft.Column([
+            input_cerita,
+            ft.Row([
+                ft.ElevatedButton("Proses Teks Baru", on_click=lambda _: eksekusi_utama(False)),
+                ft.ElevatedButton("AI Sambung Cerita", on_click=lambda _: eksekusi_utama(True))
+            ]),
+            log_layar
+        ]))
+    ])
+
+    page.add(tabs)
+    muat_rak()
+
+ft.app(target=main)

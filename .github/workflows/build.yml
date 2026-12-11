@@ -1,0 +1,20 @@
+name: Buat APK StudioNovelFilm
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pasang Flet
+        run: pip install flet
+      - name: Rakit Aplikasi Android
+        run: flet build apk --yes
+      - name: Simpan Hasil APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StudioNovelFilm-APK
+          path: build/apk/*.apk

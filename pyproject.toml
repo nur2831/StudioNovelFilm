@@ -1,0 +1,13 @@
+[project]
+name = "studionovelfilm"
+version = "1.0.0"
+description = "Aplikasi Pembuat Novel ke Film AI"
+requires-python = ">=3.9"
+dependencies = [
+    "flet>=0.25.0",
+    "google-genai",
+    "requests"
+]
+
+[tool.flet.app]
+path = "."
