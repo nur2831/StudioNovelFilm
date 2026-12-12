@@ -81,4 +81,5 @@ def main(page: ft.Page):
     page.add(tabs)
     muat_rak()
 
-ft.app(target=main)
+ft.run(main)
+
