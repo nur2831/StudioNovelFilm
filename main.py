@@ -35,7 +35,7 @@ def main(page: ft.Page):
             daftar_novel.controls.append(
                 ft.ListTile(
                     title=ft.Text(judul, weight="bold"),
-                    trailing=ft.ElevatedButton("Buka", on_click=lambda e, f=folder: buka_proyek(f))
+                    trailing=ft.Button("Buka", on_click=lambda e, f=folder: buka_proyek(f))
                 )
             )
         conn.close()
@@ -65,14 +65,14 @@ def main(page: ft.Page):
 
     tabs = ft.Tabs(selected_index=0, expand=True, tabs=[
         ft.Tab(text="1. Rak Multi-Novel", content=ft.Column([
-            ft.ElevatedButton("+ Impor Banyak Novel (.txt)", on_click=lambda _: picker.pick_files(allow_multiple=True)),
+            ft.Button("+ Impor Banyak Novel (.txt)", on_click=lambda _: picker.pick_files(allow_multiple=True)),
             daftar_novel
         ])),
         ft.Tab(text="2. Sistem Utama Pembuat Film", content=ft.Column([
             input_cerita,
             ft.Row([
-                ft.ElevatedButton("Proses Teks Baru", on_click=lambda _: eksekusi_utama(False)),
-                ft.ElevatedButton("AI Sambung Cerita", on_click=lambda _: eksekusi_utama(True))
+                ft.Button("Proses Teks Baru", on_click=lambda _: eksekusi_utama(False)),
+                ft.Button("AI Sambung Cerita", on_click=lambda _: eksekusi_utama(True))
             ]),
             log_layar
         ]))
