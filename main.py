@@ -45,7 +45,6 @@ def main(page: ft.Page):
         sesi["folder"] = folder
         tabs.selected_index = 1
         eksekusi_utama(False)
-
     def eksekusi_utama(sambung_ai):
         if not sesi["folder"]: return
         output = jalankan_sistem_utama(sesi["folder"], input_cerita.value, sambung_ai)
@@ -60,26 +59,66 @@ def main(page: ft.Page):
                     tambah_novel_otomatis(f.name, fp.read())
             muat_rak()
 
-    picker = ft.FilePicker(on_result=impor_file)
-    page.overlay.append(picker)
+    picker = ft.FilePicker()
 
-    tabs = ft.Tabs(selected_index=0, expand=True, tabs=[
-        ft.Tab(text="1. Rak Multi-Novel", content=ft.Column([
-            ft.Button("+ Impor Banyak Novel (.txt)", on_click=lambda _: picker.pick_files(allow_multiple=True)),
-            daftar_novel
-        ])),
-        ft.Tab(text="2. Sistem Utama Pembuat Film", content=ft.Column([
-            input_cerita,
-            ft.Row([
-                ft.Button("Proses Teks Baru", on_click=lambda _: eksekusi_utama(False)),
-                ft.Button("AI Sambung Cerita", on_click=lambda _: eksekusi_utama(True))
-            ]),
-            log_layar
-        ]))
-    ])
+    async def impor_file(e):
+        files = await picker.pick_files(allow_multiple=True)
+        if files:
+            for f in files:
+                with open(f.path, "r", encoding="utf-8", errors="ignore") as fp:
+                    tambah_novel_otomatis(f.name, fp.read())
+            muat_rak()
+
+    tabs = ft.Tabs(
+        selected_index=0,
+        length=2,
+        expand=True,
+        content=ft.Column(
+            expand=True,
+            controls=[
+                ft.TabBar(
+                    tabs=[
+                        ft.Tab(label="1. Rak Multi-Novel"),
+                        ft.Tab(label="2. Sistem Utama Pembuat Film"),
+                    ]
+                ),
+                ft.TabBarView(
+                    expand=True,
+                    controls=[
+                        ft.Column(
+                            controls=[
+                                ft.Button(
+                                    "+ Impor Banyak Novel (.txt)",
+                                    on_click=impor_file,
+                                ),
+                                daftar_novel,
+                            ]
+                        ),
+                        ft.Column(
+                            controls=[
+                                input_cerita,
+                                ft.Row([
+                                    ft.Button(
+                                        "Proses Teks Baru",
+                                        on_click=lambda _: eksekusi_utama(False),
+                                    ),
+                                    ft.Button(
+                                        "AI Sambung Cerita",
+                                        on_click=lambda _: eksekusi_utama(True),
+                                    ),
+                                ]),
+                                log_layar,
+                            ]
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    )
 
     page.add(tabs)
     muat_rak()
+
 
 ft.run(main)
 
