@@ -1,13 +1,12 @@
+import os, sqlite3, json
 import flet as ft
-import sqlite3, json
-# Mengimpor ke-4 sistem terpisah menjadi 1 sistem utama
+
 from sistem1_katalog import init_katalog, tambah_novel_otomatis, KATALOG_DB
 from sistem2_memori import kelola_alur_dan_sambung
 from sistem3_identitas import kunci_identitas_tokoh
 from sistem4_keadaan_film import perbarui_keadaan_dan_render
 
 def jalankan_sistem_utama(folder_proyek, teks_baru="", sambung_ai=False):
-    """Fungsi koordinator yang menyatukan Sistem 2, 3, dan 4 secara berurutan."""
     hasil_alur = kelola_alur_dan_sambung(folder_proyek, teks_baru, sambung_ai)
     identitas_paten = kunci_identitas_tokoh(folder_proyek)
     hasil_produksi = perbarui_keadaan_dan_render(folder_proyek, hasil_alur, identitas_paten)
@@ -26,6 +25,7 @@ def main(page: ft.Page):
 
     daftar_novel = ft.Column()
     input_cerita = ft.TextField(label="Ketik lanjutan cerita di sini...", multiline=True, min_lines=3)
+    gambar_adegan = ft.Image(src="", width=320, height=480, visible=False, border_radius=10)
     log_layar = ft.Text("Pilih novel di tab Rak untuk memulai.", selectable=True, size=12)
 
     def muat_rak():
@@ -45,24 +45,32 @@ def main(page: ft.Page):
         sesi["folder"] = folder
         tabs.selected_index = 1
         eksekusi_utama(False)
+
     def eksekusi_utama(sambung_ai):
-        if not sesi["folder"]: return
-        output = jalankan_sistem_utama(sesi["folder"], input_cerita.value, sambung_ai)
-        input_cerita.value = ""
-        log_layar.value = json.dumps(output, indent=2, ensure_ascii=False)
+        if not sesi["folder"]:
+            log_layar.value = "Pilih atau impor novel dulu di Tab 1!"
+            page.update()
+            return
+        log_layar.value = "Sedang memproses cerita, visual & suara dengan AI..."
         page.update()
 
-    def impor_file(e: ft.FilePickerResultEvent):
-        if e.files:
-            for f in e.files:
-                with open(f.path, "r", encoding="utf-8", errors="ignore") as fp:
-                    tambah_novel_otomatis(f.name, fp.read())
-            muat_rak()
+        output = jalankan_sistem_utama(sesi["folder"], input_cerita.value, sambung_ai)
+        input_cerita.value = ""
+
+        path_img = output.get("visual_dan_suara", {}).get("file_gambar", "")
+        if path_img and os.path.exists(path_img):
+            gambar_adegan.src = path_img
+            gambar_adegan.visible = True
+        else:
+            gambar_adegan.visible = False
+
+        log_layar.value = json.dumps(output, indent=2, ensure_ascii=False)
+        page.update()
 
     picker = ft.FilePicker()
 
     async def impor_file(e):
-        files = await picker.pick_files(allow_multiple=True)
+        files = await picker.pick_files(allow_multiple=True, allowed_extensions=["txt"])
         if files:
             for f in files:
                 with open(f.path, "r", encoding="utf-8", errors="ignore") as fp:
@@ -86,29 +94,23 @@ def main(page: ft.Page):
                     expand=True,
                     controls=[
                         ft.Column(
+                            scroll=ft.ScrollMode.AUTO,
                             controls=[
-                                ft.Button(
-                                    "+ Impor Banyak Novel (.txt)",
-                                    on_click=impor_file,
-                                ),
+                                ft.Button("+ Impor Banyak Novel (.txt)", on_click=impor_file),
                                 daftar_novel,
-                            ]
+                            ],
                         ),
                         ft.Column(
+                            scroll=ft.ScrollMode.AUTO,
                             controls=[
                                 input_cerita,
                                 ft.Row([
-                                    ft.Button(
-                                        "Proses Teks Baru",
-                                        on_click=lambda _: eksekusi_utama(False),
-                                    ),
-                                    ft.Button(
-                                        "AI Sambung Cerita",
-                                        on_click=lambda _: eksekusi_utama(True),
-                                    ),
+                                    ft.Button("Proses Teks Baru", on_click=lambda _: eksekusi_utama(False)),
+                                    ft.Button("AI Sambung Cerita", on_click=lambda _: eksekusi_utama(True)),
                                 ]),
+                                gambar_adegan,
                                 log_layar,
-                            ]
+                            ],
                         ),
                     ],
                 ),
@@ -119,6 +121,4 @@ def main(page: ft.Page):
     page.add(tabs)
     muat_rak()
 
-
 ft.run(main)
-
